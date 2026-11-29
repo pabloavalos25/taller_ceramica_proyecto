@@ -17,3 +17,11 @@
 .fee-tier-summary{margin-top:20px;padding:16px;border-radius:10px;background:#eef2ec;color:#34432d;font-size:14px}.fee-tier-summary p{margin:6px 0}
 
 .fee-layout{background:linear-gradient(rgba(247,246,243,.8),rgba(247,246,243,.8)),url('/fondo-marmol.png') center/cover fixed}
+
+/* Estilo aprobado para botones administrativos. */
+.fee-main .fee-primary,.fee-main .fee-secondary,.fee-main .fee-action-link{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 19px;border:2px solid #6e7f63;border-radius:3px;background:#fff;color:#4c5b43;font-size:13px;font-weight:600;letter-spacing:.05em;text-align:center;text-decoration:none;box-shadow:0 2px 10px #00000018;transition:color .3s,transform .15s}
+.fee-main .fee-primary::before,.fee-main .fee-secondary::before,.fee-main .fee-action-link::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;right:50%;background:#4c5b43;opacity:0;transition:left .5s,right .5s,opacity .5s}
+.fee-main .fee-primary:hover:not(:disabled),.fee-main .fee-secondary:hover:not(:disabled),.fee-main .fee-action-link:hover,.fee-main .fee-primary:focus-visible:not(:disabled),.fee-main .fee-secondary:focus-visible:not(:disabled),.fee-main .fee-action-link:focus-visible{background:#fff;color:#fff;border-color:#6e7f63}
+.fee-main .fee-primary:hover:not(:disabled)::before,.fee-main .fee-secondary:hover:not(:disabled)::before,.fee-main .fee-action-link:hover::before,.fee-main .fee-primary:focus-visible:not(:disabled)::before,.fee-main .fee-secondary:focus-visible:not(:disabled)::before,.fee-main .fee-action-link:focus-visible::before{left:0;right:0;opacity:1}
+.fee-main .fee-primary:active:not(:disabled),.fee-main .fee-secondary:active:not(:disabled),.fee-main .fee-action-link:active{transform:scale(.96)}
+@media(prefers-reduced-motion:reduce){.fee-main .fee-primary,.fee-main .fee-secondary,.fee-main .fee-action-link,.fee-main .fee-primary::before,.fee-main .fee-secondary::before,.fee-main .fee-action-link::before{transition:none}}

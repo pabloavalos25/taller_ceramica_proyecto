@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {canRemoveAccess,accessDescription} from '../../../src/auth/admin-removal-presentation.mjs';
+import {canRemoveAccess,accessLabels} from '../../../src/auth/admin-removal-presentation.mjs';
 
 const blank={displayName:'',email:'',temporaryPassword:'',accessLevel:'TEACHER'};
 export default function AdminAccounts(){
@@ -20,7 +20,7 @@ export default function AdminAccounts(){
     <label className="admin-accounts-field">Tipo de acceso<select value={form.accessLevel} onChange={e=>setForm({...form,accessLevel:e.target.value})}><option value="TEACHER">Permisos limitados (profesores)</option><option value="PRINCIPAL">Acceso total (administrador/a)</option></select></label>
    </div><p className="admin-accounts-hint">{form.accessLevel==='PRINCIPAL'?'Tiene acceso total y puede gestionar profesores. Solo Abril puede retirar el acceso de otras administradoras.':'Puede realizar las tareas habilitadas para profesores, sin modificar precios ni acceder a la administración de usuarios.'}</p><p className="admin-accounts-hint">Deberá cambiar la contraseña al ingresar.</p><button className="admin-accounts-create" type="submit" disabled={busy}>Crear acceso</button></form>
   </section>
-  <section className="dash-card"><h2>Accesos existentes</h2><p className="admin-accounts-description">Personas con acceso a la administración.</p><ul className="admin-accounts-list">{items.map(item=><li className="admin-accounts-item" key={item.id}><div><span className="admin-accounts-name">{item.displayName}</span><span className={'admin-accounts-role '+(item.accessLevel==='PRINCIPAL'?'admin-accounts-role-principal':'')}>{accessDescription(item)}</span></div>{canRemoveAccess(item,canRemoveAdmins)?<button className="admin-accounts-remove" type="button" disabled={busy} onClick={()=>remove(item)}>Eliminar acceso</button>:item.accessLevel==='PRINCIPAL'&&item.active?<span className="admin-accounts-badge">{item.isOwner?'Principal':'Acceso total'}</span>:null}</li>)}</ul></section>
+  <section className="dash-card"><h2>Accesos existentes</h2><p className="admin-accounts-description">Personas con acceso a la administración.</p><ul className="admin-accounts-list">{items.map(item=>{const labels=accessLabels(item);return <li className="admin-accounts-item" key={item.id}><div><span className="admin-accounts-name">{item.displayName}</span><div className="admin-accounts-access"><span className="admin-accounts-badge">{labels.role}</span><span className={item.active?'admin-accounts-active':'admin-accounts-inactive'}>{labels.status}</span></div></div>{canRemoveAccess(item,canRemoveAdmins)&&<button className="admin-accounts-remove" type="button" disabled={busy} onClick={()=>remove(item)}>Eliminar acceso</button>}</li>;})}</ul></section>
   {error&&<p className="admin-accounts-message admin-accounts-error" role="alert">{error}</p>}{notice&&noticePlacement==='bottom'&&<p className="admin-accounts-message admin-accounts-success" role="status">{notice}</p>}
  </main>;
 }

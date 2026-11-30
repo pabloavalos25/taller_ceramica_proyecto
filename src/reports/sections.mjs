@@ -1,0 +1,1 @@
+export const reportSections={inicio:'Inicio',alumnas:'Alumnas',cuotas:'Cuotas',hornos:'Hornos',materiales:'Materiales e insumos',pagos:'Pagos',borradores:'Borradores',reportes:'Reportes',configuracion:'Configuración',otra:'Otra'};

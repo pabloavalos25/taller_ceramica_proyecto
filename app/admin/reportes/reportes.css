@@ -10,3 +10,15 @@
 @keyframes report-border{0%,100%{background-position:0 0,0 0}50%{background-position:0 0,100% 100%}}
 @keyframes steam{0%,100%{background-position:0 0}50%{background-position:400% 0}}
 @media(prefers-reduced-motion:reduce){.reports-form .reports-submit,.reports-form .reports-submit::after{animation:none}}
+.reports-history{max-width:720px;margin-top:20px}
+.reports-history-item{border-top:1px solid #e3e9e0;padding:17px 0}
+.reports-history-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.reports-history-head h3{font-size:16px;margin:0 0 8px;overflow-wrap:anywhere}
+.reports-history-head time{color:#667067;font-size:13px;white-space:nowrap}
+.reports-history-type{display:inline-block;padding:4px 9px;border-radius:99px;background:#edf4eb;color:#46684b;font-size:12px;font-weight:700}
+.reports-history-item summary{cursor:pointer;color:#46684b;font-size:14px;font-weight:600;margin-top:12px}
+.reports-history-item details p{color:#414d43;font-size:14px;line-height:1.55;margin:13px 0 0}
+.reports-history-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.reports-history-paging{display:flex;gap:10px;margin-top:10px}
+.reports-history-button{padding:8px 12px;border:1px solid #cdd6ca;border-radius:8px;background:#fff;color:#46684b;cursor:pointer}
+.reports-history-button:disabled{opacity:.5;cursor:not-allowed}

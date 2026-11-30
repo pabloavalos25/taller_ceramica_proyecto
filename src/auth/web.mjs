@@ -30,6 +30,7 @@ import { assignStudentTeacher, listStudentTeacherHistory } from '../students/tea
 import {createReportHandler} from '../reports/handler.mjs';
 import {createReportMailer} from '../reports/mailer.mjs';
 import {allowReport} from '../reports/rate-limit.mjs';
+import {storeReport,markSent,listReports} from '../reports/history.mjs';
 
 let pool;
 const ensureFeesForSession=createTierGenerationGate({loadSession:(token)=>getSession(pool,token),run:()=>ensureTierGeneration(pool)});
@@ -86,6 +87,7 @@ export function webAuthHandlers() {
   return {...handlers,reports:createReportHandler({
     origin:process.env.APP_ORIGIN,production:process.env.NODE_ENV==='production',
     getSession:token=>getSession(pool,token),allowReport:userId=>allowReport(pool,userId),
+    storeReport:report=>storeReport(pool,report),markSent:report=>markSent(pool,report),listReports:(userId,offset)=>listReports(pool,userId,offset),
     sendReport:createReportMailer({apiKey:process.env.RESEND_API_KEY,from:process.env.REPORTS_FROM_EMAIL,to:process.env.REPORTS_TO_EMAIL}),
   })};
 }

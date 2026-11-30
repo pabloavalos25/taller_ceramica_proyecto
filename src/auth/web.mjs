@@ -27,13 +27,16 @@ import { listDrafts,getDraft,saveDraft,confirmDraft } from '../drafts/store.mjs'
 import { createAuthHandlers } from './http-handlers.mjs';
 import { createTeacher, listTeachers, deactivateTeacher } from './admin-management.mjs';
 import { assignStudentTeacher, listStudentTeacherHistory } from '../students/teacher-assignment.mjs';
+import {createReportHandler} from '../reports/handler.mjs';
+import {createReportMailer} from '../reports/mailer.mjs';
+import {allowReport} from '../reports/rate-limit.mjs';
 
 let pool;
 const ensureFeesForSession=createTierGenerationGate({loadSession:(token)=>getSession(pool,token),run:()=>ensureTierGeneration(pool)});
 export function webAuthHandlers() {
   if (process.env.AUTH_WEB_ENABLED !== 'true' || !process.env.DATABASE_URL || !process.env.APP_ORIGIN) return null;
   pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10, connectionTimeoutMillis: 5000 });
-  return createAuthHandlers({
+  const handlers=createAuthHandlers({
     origin: process.env.APP_ORIGIN,
     production: process.env.NODE_ENV === 'production',
     authenticate: (input) => authenticate(pool, input),
@@ -80,6 +83,11 @@ export function webAuthHandlers() {
     assignStudentTeacher: (input) => assignStudentTeacher(pool,input),
     listStudentTeacherHistory: (input) => listStudentTeacherHistory(pool,input),
   });
+  return {...handlers,reports:createReportHandler({
+    origin:process.env.APP_ORIGIN,production:process.env.NODE_ENV==='production',
+    getSession:token=>getSession(pool,token),allowReport:userId=>allowReport(pool,userId),
+    sendReport:createReportMailer({apiKey:process.env.RESEND_API_KEY,from:process.env.REPORTS_FROM_EMAIL,to:process.env.REPORTS_TO_EMAIL}),
+  })};
 }
 export function unavailable() {
   return Response.json({ error: 'Servicio no disponible' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

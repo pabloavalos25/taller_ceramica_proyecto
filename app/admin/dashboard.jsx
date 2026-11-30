@@ -5,7 +5,7 @@ import LogoutButton from './logout-button';
 import {dashboardPresentation} from '../../src/auth/dashboard-identity.mjs';
 
 const days=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-const links=[['Alumnas','/admin/alumnas'],['Cuotas','/admin/cuotas'],['Hornos','/admin/hornos'],['Materiales e insumos','/admin/materiales'],['Pagos','/admin/pagos'],['Borradores','/admin/borradores'],['Configuración','/admin/configuracion']];
+const links=[['Alumnas','/admin/alumnas'],['Cuotas','/admin/cuotas'],['Hornos','/admin/hornos'],['Materiales e insumos','/admin/materiales'],['Pagos','/admin/pagos'],['Borradores','/admin/borradores'],['Reportes','/admin/reportes'],['Configuración','/admin/configuracion']];
 export default function Dashboard({displayName,accessLevel}){
   const presentation=dashboardPresentation({displayName,accessLevel});
   const [menuOpen,setMenuOpen]=useState(false);

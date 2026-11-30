@@ -1,0 +1,19 @@
+.reports-form.reports-form button {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  background: linear-gradient(0deg, #000, #272727) padding-box,
+    linear-gradient(45deg, #fb0094, #0000ff, #00ff00, #ffff00, #ff0000, #fb0094, #0000ff, #00ff00, #ffff00, #ff0000) border-box;
+  background-size: 100% 100%, 400% 400%;
+  animation: report-border 20s linear infinite;
+  font-size: 13px;
+}
+.reports-form.reports-form button::before { display: none; }
+@keyframes report-border {
+  0%, 100% { background-position: 0 0, 0 0; }
+  50% { background-position: 0 0, 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reports-form.reports-form button { animation: none; }
+}

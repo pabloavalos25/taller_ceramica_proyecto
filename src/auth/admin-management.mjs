@@ -25,16 +25,32 @@ export async function provisionPrincipal(pool,input){
  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }
 
+// Offline provisioning only: bind a verified existing account; never replace it.
+export async function provisionOwner(pool,{email}){
+  if(typeof email!=='string'||email.length>320||!/^\S+@\S+\.\S+$/.test(email.trim()))throw new RangeError('Correo inválido');
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('suyai-admin-owner',0))");
+    const target=await client.query("SELECT u.id FROM users u JOIN admin_profiles p ON p.user_id=u.id WHERE u.email=$1 AND u.role='ADMIN' AND p.active AND p.access_level='PRINCIPAL' FOR UPDATE OF u,p",[email.trim().toLowerCase()]);
+    if(!target.rowCount)throw new Error('Cuenta principal activa no encontrada');
+    const existing=await client.query('SELECT user_id FROM admin_owner FOR UPDATE');
+    if(existing.rowCount&&existing.rows[0].user_id!==target.rows[0].id)throw new Error('Ya existe una titular distinta');
+    if(!existing.rowCount)await client.query('INSERT INTO admin_owner(user_id) VALUES ($1)',[target.rows[0].id]);
+    await client.query('COMMIT');return target.rows[0].id;
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+
 export async function listTeachers(pool,{actorToken}) {
   if(typeof actorToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(actorToken))throw new Error('Operación no autorizada');
   const hash=createHash('sha256').update(actorToken).digest('hex');
   const client=await pool.connect();
   try {
     await client.query('BEGIN');
-    const actor=await client.query("SELECT p.access_level FROM auth_sessions s JOIN users u ON u.id=s.user_id JOIN admin_profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.role='ADMIN' AND NOT u.must_change_password AND p.active FOR SHARE OF s,u,p",[hash]);
+    const actor=await client.query("SELECT p.access_level, EXISTS (SELECT 1 FROM admin_owner o WHERE o.user_id=u.id) AS is_owner FROM auth_sessions s JOIN users u ON u.id=s.user_id JOIN admin_profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.role='ADMIN' AND NOT u.must_change_password AND p.active FOR SHARE OF s,u,p",[hash]);
     if(!actor.rowCount)throw new Error('Operación no autorizada');
-    const rows=await client.query('SELECT p.user_id AS id,p.display_name AS "displayName",p.access_level AS "accessLevel",p.active FROM admin_profiles p ORDER BY p.active DESC,lower(p.display_name),p.user_id');
-    await client.query('COMMIT');return {items:rows.rows};
+    const rows=await client.query('SELECT p.user_id AS id,p.display_name AS "displayName",p.access_level AS "accessLevel",p.active, EXISTS (SELECT 1 FROM admin_owner o WHERE o.user_id=p.user_id) AS "isOwner" FROM admin_profiles p ORDER BY p.active DESC,lower(p.display_name),p.user_id');
+    await client.query('COMMIT');return {items:rows.rows,canRemoveAdmins:actor.rows[0].access_level==='PRINCIPAL' && actor.rows[0].is_owner};
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
 }
 
@@ -69,7 +85,7 @@ export async function deactivateTeacher(pool, { actorToken, teacherId }) {
     await client.query('BEGIN');
     const actor=await client.query("SELECT u.id FROM auth_sessions s JOIN users u ON u.id=s.user_id JOIN admin_profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.role='ADMIN' AND NOT u.must_change_password AND p.access_level='PRINCIPAL' AND p.active FOR SHARE OF s,u,p",[tokenHash]);
     if(!actor.rowCount)throw new Error('Operación no autorizada');
-    const target=await client.query("UPDATE admin_profiles SET active=false WHERE user_id=$1 AND access_level='TEACHER' AND active RETURNING user_id",[teacherId]);
+    const target=await client.query("UPDATE admin_profiles SET active=false WHERE user_id=$1 AND active AND NOT EXISTS (SELECT 1 FROM admin_owner WHERE user_id=$1) AND (access_level='TEACHER' OR (access_level='PRINCIPAL' AND EXISTS (SELECT 1 FROM admin_owner WHERE user_id=$2))) RETURNING user_id",[teacherId,actor.rows[0].id]);
     if(!target.rowCount)throw new Error('Profesor no disponible');
     await client.query('UPDATE auth_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1',[teacherId]);
     await client.query("INSERT INTO admin_access_events(actor_id,target_id,event_type) VALUES ($1,$2,'DEACTIVATED')",[actor.rows[0].id,teacherId]);

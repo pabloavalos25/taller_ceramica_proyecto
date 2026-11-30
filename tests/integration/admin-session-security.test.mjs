@@ -15,7 +15,7 @@ test('administrative identity and disabled accounts fail closed',async()=>{
  const schema=`suyai_test_${randomUUID().replaceAll('-','')}`,root=new pg.Client({connectionString:url}); await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
  const pool=new pg.Pool({connectionString:url,options:`-c search_path=${schema}`});
  try {
-  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
+  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql','027_admin_owner.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
   const pw='UnaContraseñaSegura_123!';
   const id=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('a@example.test',$1,'ADMIN',false) RETURNING id",[await hashPassword(pw)])).rows[0].id;
   assert.equal(await authenticate(pool,{email:'a@example.test',password:pw,source:null}),null);
@@ -34,7 +34,7 @@ test('deactivation and login serialize in either order without leaving active se
  const pool=new pg.Pool({connectionString:url,options:`-c search_path=${schema}`});
  let resume;
  try {
-  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
+  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql','027_admin_owner.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
   const pw='UnaContraseñaSegura_123!';
   const a=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('a@example.test','hash','ADMIN',false) RETURNING id")).rows[0].id;
   const id=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('t@example.test',$1,'ADMIN',false) RETURNING id",[await hashPassword(pw)])).rows[0].id;
@@ -55,7 +55,7 @@ test('login overlapping an uncommitted deactivation cannot create a session',asy
  const schema=`suyai_test_${randomUUID().replaceAll('-','')}`,root=new pg.Client({connectionString:url});await root.connect();await root.query(`CREATE SCHEMA "${schema}"`);
  const pool=new pg.Pool({connectionString:url,options:`-c search_path=${schema}`});let resume;
  try{
-  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql'])await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
+  for(const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','025_admin_profiles.sql','027_admin_owner.sql'])await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
   const pw='UnaContraseñaSegura_123!';
   const a=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('a@example.test','hash','ADMIN',false) RETURNING id")).rows[0].id;
   const id=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('t@example.test',$1,'ADMIN',false) RETURNING id",[await hashPassword(pw)])).rows[0].id;

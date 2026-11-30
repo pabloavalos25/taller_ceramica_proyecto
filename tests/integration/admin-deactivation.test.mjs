@@ -13,7 +13,7 @@ test('principal can revoke a teacher while retaining student assignment and prio
   const root=new pg.Client({connectionString:url}); await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
   const pool=new pg.Pool({connectionString:url,options:`-c search_path=${schema}`});
   try {
-    for(const file of ['001_initial.sql','006_auth_sessions.sql','025_admin_profiles.sql'])await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
+    for(const file of ['001_initial.sql','006_auth_sessions.sql','025_admin_profiles.sql','026_multiple_admins.sql','027_admin_owner.sql'])await pool.query(await readFile(new URL(`../../db/migrations/${file}`,import.meta.url),'utf8'));
     const a=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('a@example.test','hash','ADMIN',false) RETURNING id")).rows[0].id;
     const t=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('t@example.test','hash','ADMIN',false) RETURNING id")).rows[0].id;
     const s=(await pool.query("INSERT INTO users(email,password_hash,role) VALUES ('s@example.test','hash','USER') RETURNING id")).rows[0].id;

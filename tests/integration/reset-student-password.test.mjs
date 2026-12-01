@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { hashPassword, verifyPassword } from '../../src/auth/passwords.mjs';
@@ -15,13 +15,17 @@ test('administrator resets student password with audit and revokes prior session
   const root = new pg.Client({ connectionString: url }); await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
   const pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` });
   try {
-    for (const file of ['001_initial.sql','006_auth_sessions.sql','008_password_change_throttle.sql','009_student_password_reset.sql','025_admin_profiles.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`, import.meta.url), 'utf8'));
+    for (const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','008_password_change_throttle.sql','009_student_password_reset.sql','025_admin_profiles.sql','027_admin_owner.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`, import.meta.url), 'utf8'));
     const hash = await hashPassword('contraseña original 123');
     const admin = (await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('admin@example.com',$1,'ADMIN',false) RETURNING id", [hash])).rows[0].id; await pool.query("INSERT INTO admin_profiles(user_id,display_name,access_level) VALUES ($1,'Principal','PRINCIPAL')",[admin]);
+    const teacher=(await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('teacher@example.com',$1,'ADMIN',false) RETURNING id",[hash])).rows[0].id;
+    await pool.query("INSERT INTO admin_profiles(user_id,display_name,access_level) VALUES ($1,'Profesor','TEACHER')",[teacher]);
+    await pool.query('INSERT INTO admin_owner(user_id) VALUES ($1)',[admin]);
     const student = (await pool.query("INSERT INTO users(email,password_hash,role,must_change_password) VALUES ('ana@example.com',$1,'USER',false) RETURNING id", [hash])).rows[0].id;
     await pool.query("INSERT INTO student_profiles(user_id,full_name,enrolled_on,active) VALUES ($1,'Ana','2026-11-25',false)", [student]);
     const adminToken = await createSession(pool, admin); const studentToken = await createSession(pool, student);
     const input = { actorToken: adminToken, studentId: student, temporaryPassword: 'contraseña temporal 456', reason: 'Olvidó su contraseña' };
+    await assert.rejects(resetStudentPassword(pool, { ...input, actorToken: await createSession(pool,teacher) }), /autoriz/i);
     await assert.rejects(resetStudentPassword(pool, { ...input, actorToken: studentToken }), /autoriz/i);
     await assert.rejects(resetStudentPassword(pool, { ...input, reason: ' ' }), /motivo/i);
     await assert.rejects(resetStudentPassword(pool, { ...input, studentId: admin }), /alumna/i);
@@ -36,7 +40,10 @@ test('administrator resets student password with audit and revokes prior session
     const before = (await pool.query('SELECT password_hash FROM users WHERE id=$1', [student])).rows[0];
     assert.equal(await verifyPassword('contraseña original 123', before.password_hash), true);
     await pool.query('DROP TRIGGER force_reset_audit_failure ON student_password_reset_events');
+    const bucket=createHash('sha256').update('account:ana@example.com').digest('hex');
+    await pool.query('INSERT INTO login_throttle(bucket,failures) VALUES ($1,5)',[bucket]);
     await resetStudentPassword(pool, input);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM login_throttle WHERE bucket=$1',[bucket])).rows[0].count,0);
     assert.equal(await getSession(pool, studentToken), null);
     const newSession = await createSession(pool, student);
     assert.equal((await getSession(pool, newSession)).mustChangePassword, true);

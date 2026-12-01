@@ -3,6 +3,7 @@ import { authenticate } from './login.mjs';
 import { getSession, revokeSession } from './sessions.mjs';
 import { changePassword } from './change-password.mjs';
 import { resetStudentPassword } from './reset-student-password.mjs';
+import { listPasswordResetAccounts, resetAccountPassword } from './password-reset-owner.mjs';
 import { createStudent } from '../students/create-student.mjs';
 import { changeStudentStatus } from '../students/change-status.mjs';
 import { listStudents } from '../students/list-students.mjs';
@@ -45,6 +46,8 @@ export function webAuthHandlers() {
     revokeSession: (token) => revokeSession(pool, token),
     changePassword: (token, current, next) => changePassword(pool, token, current, next),
     resetStudentPassword: (input) => resetStudentPassword(pool, input),
+    listPasswordResetAccounts: (input) => listPasswordResetAccounts(pool,input),
+    resetAccountPassword: (input) => resetAccountPassword(pool,input),
     createStudent: (input) => createStudent(pool, input),
     changeStudentStatus: (input) => changeStudentStatus(pool, input),
     listStudents: async (input) => {await ensureFeesForSession(input.actorToken,'ADMIN');return listStudents(pool,input);},

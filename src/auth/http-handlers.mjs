@@ -25,11 +25,23 @@ function getCookie(request, name) {
   return values.length === 1 && tokenPattern.test(values[0]) ? values[0] : null;
 }
 
-export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, createStudent, changeStudentStatus, listStudents, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory }) {
+export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, listPasswordResetAccounts, resetAccountPassword, createStudent, changeStudentStatus, listStudents, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory }) {
   const name = production ? '__Host-suyai_session' : 'suyai_session';
   const cookie = (value, maxAge) => `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production ? '; Secure' : ''}`;
   const allowed = (request) => checkMutationOrigin(request, origin, production);
   return {
+    async passwordReset(request) {
+      if(request.method!=='GET' && !allowed(request)) return json({error:'Solicitud no permitida'},403);
+      const actorToken=getCookie(request,name); if(!actorToken)return json({error:'No autenticado'},401);
+      try {
+        if(request.method==='GET')return json(await listPasswordResetAccounts({actorToken}));
+        if(request.method!=='POST')return json({error:'Método no permitido'},405);
+        let body; try{body=await readBody(request);}catch{return json({error:'Datos inválidos'},400);}
+        if(!body||Object.keys(body).some(k=>!['targetId','temporaryPassword','reason'].includes(k))||typeof body.targetId!=='string'||typeof body.temporaryPassword!=='string'||typeof body.reason!=='string')return json({error:'Datos inválidos'},400);
+        await resetAccountPassword({actorToken,targetId:body.targetId,temporaryPassword:body.temporaryPassword,reason:body.reason});
+        return json({ok:true});
+      }catch(error){if(error?.code==='FORBIDDEN')return json({error:'Operación no autorizada'},403);if(error instanceof RangeError)return json({error:'Revisá los datos ingresados.'},400);return json({error:'Servicio no disponible'},503);}
+    },
     async studentTeacher(request) {
       if(request.method==='GET'){
         const token=getCookie(request,name);if(!token)return json({error:'No autenticado'},401);

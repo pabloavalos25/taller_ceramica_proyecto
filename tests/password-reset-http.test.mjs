@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAuthHandlers } from '../src/auth/http-handlers.mjs';
+const token='a'.repeat(43), origin='https://suyai.example';
+test('password recovery endpoints require session and same origin, without exposing the secret', async () => {
+  let received;
+  const handlers=createAuthHandlers({origin,production:true,listPasswordResetAccounts:async ({actorToken})=>({items:[{id:actorToken}]}),resetAccountPassword:async input=>{received=input;}});
+  const headers={cookie:`__Host-suyai_session=${token}`,origin,'content-type':'application/json'};
+  const body=JSON.stringify({targetId:'example',temporaryPassword:'secreto temporal',reason:'olvido'});
+  assert.equal((await handlers.passwordReset(new Request(origin,{method:'GET'}))).status,401);
+  assert.equal((await handlers.passwordReset(new Request(origin,{method:'POST',headers:{...headers,origin:'https://evil.example'},body}))).status,403);
+  const list=await handlers.passwordReset(new Request(origin,{headers}));
+  assert.equal((await list.json()).items[0].id,token);
+  const result=await handlers.passwordReset(new Request(origin,{method:'POST',headers,body}));
+  assert.equal(result.status,200); assert.equal((await result.text()).includes('secreto temporal'),false);
+  assert.equal(received.actorToken,token);
+  const forged=JSON.stringify({targetId:'example',temporaryPassword:'secreto temporal',reason:'olvido',actorToken:'forged'});
+  assert.equal((await handlers.passwordReset(new Request(origin,{method:'POST',headers,body:forged}))).status,400);
+  const denied=createAuthHandlers({origin,production:true,listPasswordResetAccounts:async()=>{throw Object.assign(new Error('no'),{code:'FORBIDDEN'});},resetAccountPassword:async()=>{throw Object.assign(new Error('no'),{code:'FORBIDDEN'});}});
+  assert.equal((await denied.passwordReset(new Request(origin,{headers}))).status,403);
+  assert.equal((await denied.passwordReset(new Request(origin,{method:'POST',headers,body}))).status,403);
+});

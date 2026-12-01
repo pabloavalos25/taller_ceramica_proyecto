@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { hashPassword, verifyPassword } from '../../src/auth/passwords.mjs';
+import { createSession, getSession } from '../../src/auth/sessions.mjs';
+import { listPasswordResetAccounts, resetAccountPassword } from '../../src/auth/password-reset-owner.mjs';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error('TEST_DATABASE_URL debe apuntar a una base de pruebas aislada');
+
+test('only the active owner can reset another account, with audit and session revocation', async () => {
+  const schema = `suyai_test_${randomUUID().replaceAll('-', '')}`;
+  const root = new pg.Client({ connectionString: url }); await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
+  const pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schema}` });
+  try {
+    for (const file of ['001_initial.sql','006_auth_sessions.sql','007_login_throttle.sql','008_password_change_throttle.sql','009_student_password_reset.sql','025_admin_profiles.sql','026_multiple_admins.sql','027_admin_owner.sql','030_password_reset_events.sql']) await pool.query(await readFile(new URL(`../../db/migrations/${file}`, import.meta.url), 'utf8'));
+    const hash = await hashPassword('contraseña original 123');
+    const makeUser = async (email, role) => (await pool.query('INSERT INTO users(email,password_hash,role,must_change_password) VALUES ($1,$2,$3,false) RETURNING id',[email,hash,role])).rows[0].id;
+    const owner=await makeUser('owner@example.test','ADMIN'), teacher=await makeUser('teacher@example.test','ADMIN'), student=await makeUser('student@example.test','USER');
+    await pool.query("INSERT INTO admin_profiles(user_id,display_name,access_level) VALUES ($1,'Abril','PRINCIPAL'),($2,'Docente','TEACHER')",[owner,teacher]);
+    const principal=await makeUser('principal@example.test','ADMIN');
+    await pool.query("INSERT INTO admin_profiles(user_id,display_name,access_level) VALUES ($1,'Otra principal','PRINCIPAL')",[principal]);
+    await pool.query('INSERT INTO admin_owner(user_id) VALUES ($1)',[owner]);
+    await pool.query("INSERT INTO student_profiles(user_id,full_name,enrolled_on,active) VALUES ($1,'Alumna','2026-01-01',true)",[student]);
+    const ownerToken=await createSession(pool,owner), teacherToken=await createSession(pool,teacher), studentToken=await createSession(pool,student);
+    const input={actorToken:ownerToken,targetId:teacher,temporaryPassword:'contraseña temporal 456',reason:'Olvidó su contraseña'};
+    await assert.rejects(resetAccountPassword(pool,{...input,actorToken:teacherToken}),/autoriz/i);
+    await assert.rejects(resetAccountPassword(pool,{...input,actorToken:await createSession(pool,principal)}),/autoriz/i);
+    await assert.rejects(listPasswordResetAccounts(pool,{actorToken:teacherToken}),/autoriz/i);
+    const list=await listPasswordResetAccounts(pool,{actorToken:ownerToken});
+    assert.deepEqual(new Set(list.items.map(item=>item.id)),new Set([teacher,student,principal]));
+    assert.deepEqual(list.items.find(item=>item.id===teacher).accessLevel,'TEACHER');
+    assert.equal(list.items.find(item=>item.id===student).active,true);
+    await assert.rejects(resetAccountPassword(pool,{...input,targetId:owner}),/cuenta/i);
+    const bucket=createHash('sha256').update('account:teacher@example.test').digest('hex');
+    await pool.query('INSERT INTO login_throttle(bucket,failures) VALUES ($1,5)',[bucket]);
+    await pool.query("CREATE FUNCTION fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit failed'; END $$");
+    await pool.query('CREATE TRIGGER fail_audit BEFORE INSERT ON password_reset_events FOR EACH ROW EXECUTE FUNCTION fail_audit()');
+    await assert.rejects(resetAccountPassword(pool,input),/audit failed/);
+    assert.notEqual(await getSession(pool,teacherToken),null);
+    assert.equal((await pool.query('SELECT failures FROM login_throttle WHERE bucket=$1',[bucket])).rows[0].failures,5);
+    await pool.query('DROP TRIGGER fail_audit ON password_reset_events');
+    await resetAccountPassword(pool,input);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM login_throttle WHERE bucket=$1',[bucket])).rows[0].count,0);
+    assert.equal(await getSession(pool,teacherToken),null);
+    const row=(await pool.query('SELECT password_hash,must_change_password FROM users WHERE id=$1',[teacher])).rows[0];
+    assert.equal(row.must_change_password,true); assert.equal(await verifyPassword(input.temporaryPassword,row.password_hash),true);
+    const events=(await pool.query('SELECT actor_id,target_id,reason FROM password_reset_events')).rows;
+    assert.deepEqual(events,[{actor_id:owner,target_id:teacher,reason:input.reason}]);
+    await resetAccountPassword(pool,{...input,targetId:student});
+    assert.equal(await getSession(pool,studentToken),null);
+    assert.equal(await verifyPassword(input.temporaryPassword,(await pool.query('SELECT password_hash FROM users WHERE id=$1',[student])).rows[0].password_hash),true);
+    await assert.rejects(resetAccountPassword(pool,{...input,targetId:student,reason:input.temporaryPassword}),/motivo/i);
+    await pool.query('UPDATE users SET must_change_password=true WHERE id=$1',[owner]);
+    await assert.rejects(resetAccountPassword(pool,{...input,targetId:student}),/autoriz/i);
+    await pool.query('UPDATE users SET must_change_password=false WHERE id=$1',[owner]);
+    await pool.query('UPDATE admin_profiles SET active=false WHERE user_id=$1',[owner]);
+    await assert.rejects(resetAccountPassword(pool,{...input,targetId:student}),/autoriz/i);
+  } finally { await pool.end(); await root.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await root.end(); }
+});

@@ -1,0 +1,4 @@
+﻿import {test} from 'node:test';import assert from 'node:assert/strict';import {validateExpenseCorrection} from '../src/expenses/corrections.mjs';
+const id='11111111-1111-4111-8111-111111111111',base={expenseId:id,idempotencyKey:id,action:'ADJUST',reason:'Error',expectedVersion:0,date:'2026-12-05',concept:'Luz',detail:'Servicio',amount:'20'};
+test('valida corrección completa y anulación con motivo',()=>{assert.equal(validateExpenseCorrection(base).expense.amountCents,'2000');assert.equal(validateExpenseCorrection({...base,action:'VOID'}).action,'VOID');});
+test('rechaza importes incorrectos, motivo vacío y versión inválida',()=>{for(const input of [{...base,amount:'-1'},{...base,reason:' '},{...base,expectedVersion:-1},{...base,action:'OTHER'}])assert.throws(()=>validateExpenseCorrection(input),RangeError);});

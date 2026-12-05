@@ -1,0 +1,3 @@
+﻿import {test} from 'node:test';import assert from 'node:assert/strict';import {prepareExpenseConfirmation} from '../src/expenses/confirmation.mjs';
+test('prepara revisión sin registrar y conserva los datos para confirmar',()=>{const result=prepareExpenseConfirmation({date:'2026-12-05',concept:' Luz ',detail:' Servicio ',amount:'100'});assert.deepEqual(result,{date:'2026-12-05',concept:'Luz',detail:'Servicio',amount:'100'});});
+test('la revisión rechaza importes y conceptos inválidos',()=>{for(const amount of ['-1','ABC',''])assert.throws(()=>prepareExpenseConfirmation({date:'2026-12-05',concept:'Luz',detail:'',amount}),RangeError);assert.throws(()=>prepareExpenseConfirmation({date:'2026-12-05',concept:' ',detail:'',amount:'0'}),RangeError);});

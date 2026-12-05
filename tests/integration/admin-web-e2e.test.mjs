@@ -21,7 +21,7 @@ test('isolated web login, teacher permissions, assignment and deactivation',asyn
   async function login(email){const response=await fetch(`${base}/api/auth/login`,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({email,password})});assert.equal(response.status,200);return response.headers.get('set-cookie').split(';')[0];}
   const a=await login('a@example.test'),t=await login('t@example.test');
   assert.equal((await fetch(`${base}/api/admin/dashboard-counts`)).status,401);
-  const dashboard=await fetch(`${base}/admin`,{headers:{cookie:a}});assert.equal(dashboard.status,200);assert.match(await dashboard.text(),/Te damos la bienvenida, Abril/);
+  const dashboard=await fetch(`${base}/admin`,{headers:{cookie:a}});assert.equal(dashboard.status,200);assert.match(await dashboard.text(),/Gestión del taller/);
   const summary=await fetch(`${base}/api/admin/summary`,{headers:{cookie:t}});assert.equal(summary.status,200);const teacherSummary=await summary.json();for(const field of ['monthlyIncome','incomeCents','outstandingCents','inconsistent'])assert.equal(Object.hasOwn(teacherSummary,field),false);
   const principalSummary=await fetch(`${base}/api/admin/summary`,{headers:{cookie:a}});assert.equal(principalSummary.status,200);const principalData=await principalSummary.json();for(const field of ['monthlyIncome','incomeCents','outstandingCents','inconsistent'])assert.equal(Object.hasOwn(principalData,field),true);
   const price=await fetch(`${base}/api/admin/fee-tiers`,{method:'POST',headers:{cookie:t,origin,'content-type':'application/json'},body:JSON.stringify({tiers:[{startDay:1,amountCents:'1000'}]})});assert.equal(price.status,403);

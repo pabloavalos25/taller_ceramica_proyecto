@@ -23,6 +23,7 @@ import {getFeeTierSchedules,scheduleFeeTiers} from '../fees/tier-schedules.mjs';
 import {ensureTierGeneration} from '../fees/ensure-tier-generation.mjs';
 import {createTierGenerationGate} from '../fees/tier-generation-gate.mjs';
 import { getAdminSummary } from '../students/admin-summary.mjs';
+import { saveExpense } from '../expenses/store.mjs';
 import { correctMaterialItem } from '../materials/corrections.mjs';
 import { listDrafts,getDraft,saveDraft,confirmDraft } from '../drafts/store.mjs';
 import { createAuthHandlers } from './http-handlers.mjs';
@@ -76,6 +77,7 @@ export function webAuthHandlers() {
     getFeeTierSchedules: (input) => getFeeTierSchedules(pool,input),
     scheduleFeeTiers: (input) => scheduleFeeTiers(pool,input),
     getAdminSummary: async (input) => {await ensureFeesForSession(input.actorToken,'ADMIN');return getAdminSummary(pool,input);},
+    saveExpense: (input) => saveExpense(pool,input),
     correctMaterialItem: (input) => correctMaterialItem(pool,input),
     listDrafts: (input) => listDrafts(pool,input),
     getDraft: (input) => getDraft(pool,input),

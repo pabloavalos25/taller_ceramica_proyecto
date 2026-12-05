@@ -25,11 +25,19 @@ function getCookie(request, name) {
   return values.length === 1 && tokenPattern.test(values[0]) ? values[0] : null;
 }
 
-export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, listPasswordResetAccounts, resetAccountPassword, createStudent, changeStudentStatus, listStudents, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory }) {
+export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, listPasswordResetAccounts, resetAccountPassword, createStudent, changeStudentStatus, listStudents, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory, saveExpense }) {
   const name = production ? '__Host-suyai_session' : 'suyai_session';
   const cookie = (value, maxAge) => `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production ? '; Secure' : ''}`;
   const allowed = (request) => checkMutationOrigin(request, origin, production);
   return {
+    async expenses(request) {
+      if(!allowed(request))return json({error:'Solicitud no permitida'},403);
+      const actorToken=getCookie(request,name);if(!actorToken)return json({error:'No autenticado'},401);
+      let body;try{body=await readBody(request,8192);}catch{return json({error:'Datos inválidos'},400);}
+      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['date','concept','detail','amount','idempotencyKey'].includes(k)))return json({error:'Datos inválidos'},400);
+      try{return json(await saveExpense({actorToken,...body}));}
+      catch(error){if(error?.code==='FORBIDDEN')return json({error:'Operación no autorizada'},403);if(error instanceof RangeError)return json({error:'Revisá los datos ingresados.'},400);if(error?.code==='IDEMPOTENCY')return json({error:'El gasto ya fue registrado con otros datos.'},409);return json({error:'Servicio no disponible'},503);}
+    },
     async passwordReset(request) {
       if(request.method!=='GET' && !allowed(request)) return json({error:'Solicitud no permitida'},403);
       const actorToken=getCookie(request,name); if(!actorToken)return json({error:'No autenticado'},401);

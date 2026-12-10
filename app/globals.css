@@ -30,3 +30,5 @@
   :is(.fee-side,.dash-side) .mobile-nav-toggle + nav.mobile-nav-open{display:grid;gap:5px}
   :is(.fee-side,.dash-side) .mobile-nav-toggle + nav .admin-session{margin:8px 0 0;min-width:0}
 }
+
+.shell .password-wrap{position:relative}.shell .field .password-wrap input{padding-right:92px}.shell .password-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--green);font:inherit;font-size:13px;font-weight:700;padding:10px;cursor:pointer}

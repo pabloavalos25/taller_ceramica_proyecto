@@ -8,7 +8,7 @@ import { generatePeriod } from '../../src/fees/generate.mjs';
 const url=process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL debe apuntar a una base de pruebas aislada');
 
-test('generation is atomic, idempotent and catches up a formerly active student', async () => {
+test('generation is atomic, idempotent and catches up a formerly active student', async (t) => {
   const schema=`suyai_test_${randomUUID().replaceAll('-','')}`;
   const root=new pg.Client({connectionString:url}); await root.connect(); await root.query(`CREATE SCHEMA "${schema}"`);
   const pool=new pg.Pool({connectionString:url,options:`-c search_path=${schema}`});
@@ -39,6 +39,21 @@ test('generation is atomic, idempotent and catches up a formerly active student'
     assert.deepEqual(fee,{original_cents:'4000000',due_date:`${periods.current}-15`});
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM charges')).rows[0].n,1);
     assert.equal((await generatePeriod(pool,periods.current)).created,0);
+    for(let i=0;i<10;i++)await add(`rendimiento-${i}@example.com`,true,periods.current);
+    let generationQueries=0;
+    const countedPool={connect:async()=>{const client=await pool.connect();return {query:(...args)=>{generationQueries++;return client.query(...args);},release:()=>client.release()};}};
+    assert.equal((await generatePeriod(countedPool,periods.current)).created,10);
+    t.diagnostic(`Generación en conjunto: ${generationQueries} consultas para 11 alumnas elegibles`);
+    assert.ok(generationQueries<=15,`la generación utilizó ${generationQueries} consultas`);
+    generationQueries=0;
+    assert.equal((await generatePeriod(countedPool,periods.current)).created,0);
+    t.diagnostic(`Revisión posterior: ${generationQueries} consultas para 11 alumnas elegibles`);
+    assert.ok(generationQueries<=15,`la revisión utilizó ${generationQueries} consultas`);
+    const incomplete=await add('incompleta@example.com',true,periods.current);
+    await pool.query("INSERT INTO monthly_fees(student_id,period_year,period_month,original_cents,due_date) VALUES ($1,extract(year FROM current_date),extract(month FROM current_date),4000000,current_date)",[incomplete]);
+    await assert.rejects(generatePeriod(pool,periods.current),/sin cargo asociado/i);
+    await pool.query('DELETE FROM monthly_fees WHERE student_id=$1',[incomplete]);
+    assert.equal((await generatePeriod(pool,periods.current)).created,1);
     await add('late@example.com',true,periods.current);
     const results=await Promise.all([generatePeriod(pool,periods.current),generatePeriod(pool,periods.current)]);
     assert.deepEqual(results.map((r)=>r.created).sort(),[0,1]);

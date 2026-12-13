@@ -21,3 +21,9 @@ La lógica afecta importes y saldos financieros; el usuario autorizó explícita
 Autorizada por el usuario: se consultan juntos los estados de las cuotas después de bloquear los cargos. En una prueba de integración con PostgreSQL y 150 cuotas sin cambios, la revisión usa dos consultas con fecha explícita, frente a las 151 anteriores. Sin cuotas se hace una consulta; con una cuota, dos. La prueba comprueba además que, si una operación de pago mantiene bloqueado un cargo, la revisión espera y ve el pago antes de decidir si actualiza la cuota.
 
 Pasaron 129 pruebas unitarias, 68 pruebas de integración y la compilación. La mejora aún no se ha medido en producción, y las sincronizaciones duplicadas siguen siendo una posible optimización futura que requiere una evaluación adicional. No se necesita una migración de base de datos para esta primera optimización.
+
+## Segunda optimización: generación del mes
+
+Tras publicarse la primera mejora, la persona usuaria informó que el inicio seguía lento. Se observó que la generación del mes se revisa en cada carga y ejecutaba consultas individuales para cada alumna elegible. Ahora se crean cuotas y cargos en conjunto y se verifica en una sola consulta que no haya cuotas sin cargo.
+
+En la prueba de integración, generar diez cuotas nuevas para once alumnas elegibles pasó de 33 a 13 consultas. Una revisión posterior sin cuotas nuevas también usa 13 consultas. Se probaron la idempotencia, la generación simultánea, la detección de cuotas sin cargo y la reversión ante errores; las 129 pruebas unitarias, 68 integraciones y la compilación pasaron. No se midieron tiempos de producción y no se requiere migración.

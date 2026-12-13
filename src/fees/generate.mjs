@@ -50,17 +50,19 @@ export async function generatePeriod(pool, period) {
         OR (created.occurred_at >= b.start_at AND initial.active AND pref.start_period <= b.month_start)
         OR EXISTS (SELECT 1 FROM student_status_change_events ev WHERE ev.student_id=p.user_id AND ev.new_active AND ev.occurred_at >= b.start_at AND ev.occurred_at < b.end_at AND ev.fee_start_period <= b.month_start)
       ) ORDER BY p.user_id`, [date]);
-    let created=0;
-    for (const row of eligible.rows) {
-      const inserted=await client.query('INSERT INTO monthly_fees(student_id,period_year,period_month,original_cents,due_date) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (student_id,period_year,period_month) DO NOTHING RETURNING id',[row.user_id,year,month,initialAmount,dueDate]);
-      if (inserted.rowCount) {
-        await client.query("INSERT INTO charges(student_id,category,monthly_fee_id,amount_cents,description) VALUES ($1,'FEE',$2,$3,$4)",[row.user_id,inserted.rows[0].id,initialAmount,`Cuota ${period}`]);
-        created++;
-      } else {
-        const existing=await client.query('SELECT 1 FROM monthly_fees f JOIN charges c ON c.monthly_fee_id=f.id AND c.student_id=f.student_id WHERE f.student_id=$1 AND f.period_year=$2 AND f.period_month=$3',[row.user_id,year,month]);
-        if (!existing.rowCount) throw new Error('Cuota sin cargo asociado; requiere revisión');
-      }
-    }
+    const studentIds=eligible.rows.map(row=>row.user_id);
+    const inserted=await client.query(`WITH new_fees AS (
+      INSERT INTO monthly_fees(student_id,period_year,period_month,original_cents,due_date)
+      SELECT student_id,$2,$3,$4,$5 FROM unnest($1::uuid[]) AS eligible(student_id)
+      ON CONFLICT (student_id,period_year,period_month) DO NOTHING RETURNING id,student_id
+    ), new_charges AS (
+      INSERT INTO charges(student_id,category,monthly_fee_id,amount_cents,description)
+      SELECT student_id,'FEE',id,$4,$6 FROM new_fees RETURNING id
+    ) SELECT count(*)::int AS created FROM new_charges`,[studentIds,year,month,initialAmount,dueDate,`Cuota ${period}`]);
+    const created=inserted.rows[0].created;
+    const missing=await client.query(`SELECT 1 FROM monthly_fees f WHERE f.student_id=ANY($1::uuid[]) AND f.period_year=$2 AND f.period_month=$3
+      AND NOT EXISTS(SELECT 1 FROM charges c WHERE c.monthly_fee_id=f.id AND c.student_id=f.student_id) LIMIT 1`,[studentIds,year,month]);
+    if(missing.rowCount)throw new Error('Cuota sin cargo asociado; requiere revisión');
     await client.query('INSERT INTO fee_generation_runs(period,total_created,last_created) VALUES ($1,$2::integer,$2::integer) ON CONFLICT (period) DO UPDATE SET total_created=fee_generation_runs.total_created+EXCLUDED.last_created,last_created=EXCLUDED.last_created,last_completed_at=clock_timestamp()',[date,created]);
     await client.query('COMMIT');
     return { period, created };

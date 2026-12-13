@@ -22,6 +22,19 @@
 .list-actions .list-link:focus-visible{outline:3px solid #724055;outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.list-actions .list-link{transition:none}}
 
+/* Controles del mismo tamaño con degradado, según la maqueta aprobada. */
+.list-actions .list-link,.list-actions .list-teacher-control{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;width:190px;max-width:100%;height:42px;min-height:42px;padding:0;border:0;border-radius:10px;background:linear-gradient(45deg,#0ce39a,#69007f,#fc0987);color:#fff;font:600 13px var(--body,Arial,sans-serif);letter-spacing:normal;text-transform:none;text-decoration:none;text-align:center;box-shadow:none;cursor:pointer}
+.list-actions .list-link::before,.list-actions .list-teacher-control::before{content:'';position:absolute;inset:1px;z-index:-1;background:#272727;border-radius:9px;transition:opacity .5s;pointer-events:none}
+.list-actions .list-link::after,.list-actions .list-teacher-control::after{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(45deg,#0ce39a,#69007f,#fc0987);border-radius:9px;transition:opacity .5s;opacity:0;filter:blur(20px);pointer-events:none}
+.list-actions .list-link.is-danger,.list-actions .list-link.is-danger::after{background:linear-gradient(45deg,#e12929,#ffcf33)}
+.list-actions .list-link:hover,.list-actions .list-link:focus-visible{color:#fff;box-shadow:none}
+.list-actions .list-link:hover::before,.list-actions .list-link:focus-visible::before,.list-actions .list-teacher-control:hover::before,.list-actions .list-teacher-control:focus-within::before{opacity:.7}
+.list-actions .list-link:hover::after,.list-actions .list-link:focus-visible::after,.list-actions .list-teacher-control:hover::after,.list-actions .list-teacher-control:focus-within::after{opacity:1}
+.list-actions .list-link:focus-visible,.list-actions .list-teacher-control:focus-within{outline:3px solid #386c5a;outline-offset:3px}
+.list-actions .list-teacher-control select,.list-actions .list-teacher-control select:hover,.list-actions .list-teacher-control select:focus-visible{position:relative;z-index:1;width:100%;max-width:none;height:100%;min-height:0;padding:0 34px 0 14px;border:0;border-radius:9px;background:transparent;color:#fff;text-align:center;font:inherit;appearance:none;box-shadow:none;outline:none;cursor:pointer}
+.list-actions .list-teacher-control select option{background:#272727;color:#fff}.list-teacher-arrow{position:absolute;right:16px;width:8px;height:8px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg) translateY(-2px);pointer-events:none}.list-actions .list-teacher-name{margin:0;color:#4f5952;font-size:13px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.list-actions .list-link::before,.list-actions .list-link::after,.list-actions .list-teacher-control::before,.list-actions .list-teacher-control::after{transition:none}}
+
 /* Estilo aprobado solo para los dos accesos superiores. */
 .list-top .list-device-link,.list-top > a.list-primary{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;min-height:46px;max-width:100%;padding:10px 19px;border:2px solid #6e7f63;border-radius:3px;background:#fff;color:#4c5b43;font-size:13px;font-weight:600;letter-spacing:.05em;text-align:center;text-decoration:none;box-shadow:0 2px 10px #00000018;transition:color .3s,transform .15s}
 .list-top .list-device-link::before,.list-top > a.list-primary::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;right:50%;background:#4c5b43;opacity:0;transition:left .5s,right .5s,opacity .5s}

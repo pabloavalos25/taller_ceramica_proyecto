@@ -25,11 +25,22 @@ function getCookie(request, name) {
   return values.length === 1 && tokenPattern.test(values[0]) ? values[0] : null;
 }
 
-export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, listPasswordResetAccounts, resetAccountPassword, createStudent, changeStudentStatus, listStudents, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory, saveExpense, correctExpense, listExpenseHistory }) {
+export function createAuthHandlers({ origin, production, authenticate, revokeSession, getSession, changePassword, resetStudentPassword, listPasswordResetAccounts, resetAccountPassword, createStudent, changeStudentStatus, listStudents, getStudentDetail, updateAttendanceDays, getDashboardCounts, setFeePrice, getFeePrices, getFeeTierSchedules, scheduleFeeTiers, setDueDay, getDueDays, adjustFee, listAdjustableFees, saveKilnBatch, listKilnBatches, getKilnBatch, correctKilnItem, saveMaterial, listMaterials, saveMaterialBatch, listMaterialBatches, getMaterialBatch, listPayableCharges, recordAuthorizedPayment, listPayments, getPayment, voidAuthorizedPayment, getStudentPortal, getAdminSummary, correctMaterialItem, listDrafts, getDraft, saveDraft, confirmDraft, createTeacher, listTeachers, deactivateTeacher, assignStudentTeacher, listStudentTeacherHistory, saveExpense, correctExpense, listExpenseHistory }) {
   const name = production ? '__Host-suyai_session' : 'suyai_session';
   const cookie = (value, maxAge) => `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${production ? '; Secure' : ''}`;
   const allowed = (request) => checkMutationOrigin(request, origin, production);
   return {
+    async studentDetail(request){
+      if(request.method!=='GET'&&!allowed(request))return json({error:'Solicitud no permitida'},403);
+      const actorToken=getCookie(request,name);if(!actorToken)return json({error:'No autenticado'},401);
+      try{
+        if(request.method==='GET'){const p=new URL(request.url).searchParams;if([...p.keys()].some(k=>k!=='studentId'||p.getAll(k).length!==1)||!p.get('studentId'))return json({error:'Datos inválidos'},400);return json(await getStudentDetail({actorToken,studentId:p.get('studentId')}));}
+        if(request.method!=='POST')return json({error:'Método no permitido'},405);
+        let body;try{body=await readBody(request);}catch{return json({error:'Datos inválidos'},400);}
+        if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['studentId','weekdays','expectedWeekdays'].includes(k)))return json({error:'Datos inválidos'},400);
+        return json(await updateAttendanceDays({actorToken,...body}));
+      }catch(e){if(e?.code==='FORBIDDEN')return json({error:'Operación no autorizada'},403);if(e?.code==='NOT_FOUND')return json({error:'Alumna inexistente'},404);if(e?.code==='STALE')return json({error:'Los días cambiaron. Actualizá la ficha.'},409);if(e instanceof RangeError)return json({error:'Revisá los días seleccionados.'},400);return json({error:'Servicio no disponible'},503);}
+    },
     async expenseCorrections(request){
       if(request.method!=='GET'&&!allowed(request))return json({error:'Solicitud no permitida'},403);
       const actorToken=getCookie(request,name);if(!actorToken)return json({error:'No autenticado'},401);

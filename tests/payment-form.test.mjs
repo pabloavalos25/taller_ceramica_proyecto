@@ -13,3 +13,9 @@ test('exige abonar completa la cuota y permite pagos parciales de otros cargos',
  const result=preparePayment({studentId:'student',method:'CASH',amounts:{fee:'45.000',kiln:'500'}},charges);
  assert.equal(result.totalCents,'4550000');
 });
+test('incluye la fecha real de pago y rechaza fechas inválidas',()=>{
+ const form={studentId:'student',method:'CASH',paymentDate:'2026-12-09',amounts:{fee:'45.000'}};
+ const charges=[{id:'fee',category:'FEE',outstandingCents:'4500000',inconsistent:false}];
+ assert.equal(preparePayment(form,charges).paymentDate,'2026-12-09');
+ assert.throws(()=>preparePayment({...form,paymentDate:'2026-02-30'},charges),/fecha/i);
+});

@@ -1,5 +1,6 @@
 import {parseArsCents} from '../fees/amounts.mjs';
 export function preparePayment(form,charges){
+ if(form.paymentDate!==undefined&&(typeof form.paymentDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(form.paymentDate)||form.paymentDate.startsWith('0000')||Number.isNaN(Date.parse(`${form.paymentDate}T00:00:00Z`))||new Date(`${form.paymentDate}T00:00:00Z`).toISOString().slice(0,10)!==form.paymentDate))throw new RangeError('Ingresá una fecha de pago válida.');
  if(!form.studentId)throw new RangeError('Elegí una alumna.');
  if(!['CASH','TRANSFER','MERCADO_PAGO','OTHER'].includes(form.method))throw new RangeError('Elegí un medio de pago.');
  if(typeof (form.notes??'')!=='string'||(form.notes??'').length>2000)throw new RangeError('Revisá las observaciones.');
@@ -13,5 +14,5 @@ export function preparePayment(form,charges){
  }
  if(!allocations.length)throw new RangeError('Elegí al menos un cargo e ingresá un importe.');
  if(total>9223372036854775807n)throw new RangeError('El total es demasiado grande.');
- return {studentId:form.studentId,method:form.method,notes:form.notes?.trim()||null,allocations,totalCents:total.toString()};
+ return {studentId:form.studentId,method:form.method,notes:form.notes?.trim()||null,...(form.paymentDate===undefined?{}:{paymentDate:form.paymentDate}),allocations,totalCents:total.toString()};
 }
